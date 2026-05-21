@@ -282,7 +282,15 @@ class ApiService {
   /// attacker-controlled server.
   /// In debug builds, http:// is also accepted for local dev servers.
   void updateBaseUrl(String url) {
-    final trimmed = url.trimRight().replaceAll(RegExp(r'/+$'), '');
+    var trimmed = url.trimRight().replaceAll(RegExp(r'/+$'), '');
+
+    // Guard: strip accidental /api/v1 suffix pasted by user in settings.
+    // api_service.dart appends /api/v1/... to every path itself — a stored
+    // URL ending in /api/v1 produces double-prefixed paths like
+    // /api/v1/api/v1/analyse and a 404 on every single API call.
+    if (trimmed.endsWith('/api/v1')) {
+      trimmed = trimmed.substring(0, trimmed.length - 7);
+    }
 
     // FLT-02: Scheme validation.
     final isHttps = trimmed.startsWith('https://');
