@@ -24,6 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/scan_result.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/history_service.dart';
+import '../../core/services/threat_intel_service.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/heuristic_card.dart';
 import '../../shared/widgets/risk_badge.dart';
@@ -57,6 +58,10 @@ class _State extends ConsumerState<SafePreviewScreen> {
     // j['is_trusted'] in ScanResult.fromJson() — see scan_result.dart fix.
     final bool isTrusted = r.isTrusted; // FLT-09
     final int  riskScore = r.riskScore;
+
+    // ── VirusTotal: watch providers so the card rebuilds when VT completes ──
+    final VtResult? vtResult  = ref.watch(vtResultProvider);
+    final bool      vtLoading = ref.watch(vtLoadingProvider);
 
     final showTamperingWarning = !isTrusted || !r.isSafe;
 
@@ -360,6 +365,157 @@ class _State extends ConsumerState<SafePreviewScreen> {
                           fontStyle:  FontStyle.italic,
                         ),
                       ),
+                    ),
+                  ],
+                ),
+              ),
+
+            // ── VirusTotal Threat Intelligence Card ──────────────────────
+            // Visible only when a VT API key is configured.
+            // Shows a spinner while the background check runs, then
+            // rebuilds reactively when vtResultProvider updates.
+            if (vtLoading || vtResult != null)
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                decoration: BoxDecoration(
+                  color:        AppColors.panel,
+                  borderRadius: BorderRadius.circular(12),
+                  border:       Border.all(
+                      color: const Color(0xFF43A047).withValues(alpha: 0.4)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Header
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                            bottom: BorderSide(color: AppColors.rim)),
+                      ),
+                      child: Row(children: [
+                        const Text('🔍',
+                            style: TextStyle(fontSize: 14)),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text('VirusTotal Intelligence',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize:   12,
+                                fontWeight: FontWeight.w700,
+                                color:      Color(0xFF43A047),
+                              )),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF43A047)
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Text('VT v3',
+                              style: TextStyle(
+                                fontSize:   8,
+                                color:      Color(0xFF43A047),
+                                fontWeight: FontWeight.w800,
+                              )),
+                        ),
+                      ]),
+                    ),
+                    // Body
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: (vtLoading && vtResult == null)
+                          // Loading state
+                          ? const Row(children: [
+                              SizedBox(
+                                width: 14, height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.5,
+                                  color: Color(0xFF43A047),
+                                ),
+                              ),
+                              SizedBox(width: 10),
+                              Text('Checking VirusTotal…',
+                                  style: TextStyle(
+                                    fontSize:  12,
+                                    color:     AppColors.textColor,
+                                    fontStyle: FontStyle.italic,
+                                  )),
+                            ])
+                          // Result state
+                          : vtResult != null
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    Row(children: [
+                                      Text(
+                                        '${vtResult.malicious} / '
+                                        '${vtResult.totalEngines} '
+                                        'engines flagged',
+                                        style: TextStyle(
+                                          fontSize:   13,
+                                          fontWeight: FontWeight.w700,
+                                          color: vtResult.malicious > 0
+                                              ? const Color(0xFFE53935)
+                                              : const Color(0xFF43A047),
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      Container(
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical:   3),
+                                        decoration: BoxDecoration(
+                                          color: vtResult.malicious > 2
+                                              ? const Color(0xFFE53935)
+                                                  .withValues(alpha: 0.15)
+                                              : vtResult.malicious > 0
+                                                  ? const Color(0xFFFB8C00)
+                                                      .withValues(alpha: 0.15)
+                                                  : const Color(0xFF43A047)
+                                                      .withValues(alpha: 0.15),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          vtResult.verdict,
+                                          style: TextStyle(
+                                            fontSize:   11,
+                                            fontWeight: FontWeight.w700,
+                                            color: vtResult.malicious > 2
+                                                ? const Color(0xFFE53935)
+                                                : vtResult.malicious > 0
+                                                    ? const Color(0xFFFB8C00)
+                                                    : const Color(0xFF43A047),
+                                          ),
+                                        ),
+                                      ),
+                                    ]),
+                                    const SizedBox(height: 10),
+                                    Row(children: [
+                                      _VtStat('Malicious',
+                                          vtResult.malicious,
+                                          const Color(0xFFE53935)),
+                                      const SizedBox(width: 16),
+                                      _VtStat('Suspicious',
+                                          vtResult.suspicious,
+                                          const Color(0xFFFB8C00)),
+                                      const SizedBox(width: 16),
+                                      _VtStat('Harmless',
+                                          vtResult.harmless,
+                                          const Color(0xFF43A047)),
+                                      const SizedBox(width: 16),
+                                      _VtStat('Undetected',
+                                          vtResult.undetected,
+                                          AppColors.muted),
+                                    ]),
+                                  ],
+                                )
+                              : const SizedBox.shrink(),
                     ),
                   ],
                 ),
@@ -830,3 +986,31 @@ class _Card extends StatelessWidget {
         ]),
       );
 }
+
+// ── VT stat column (count + label) ───────────────────────────────────────────
+class _VtStat extends StatelessWidget {
+  const _VtStat(this.label, this.count, this.color);
+  final String label;
+  final int    count;
+  final Color  color;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        '$count',
+        style: TextStyle(
+          fontSize:   15,
+          fontWeight: FontWeight.w800,
+          color:      color,
+        ),
+      ),
+      Text(
+        label,
+        style: const TextStyle(fontSize: 9, color: AppColors.muted),
+      ),
+    ],
+  );
+}
+
