@@ -37,17 +37,24 @@ _BAD_TLDS = {
     "zip", "mov", "app", "shop", "info", "work", "vip", "cfd", "sbs", "icu"
 }
 
-_PHISHING_KEYWORDS = frozenset({
-    "login", "signin", "verify", "validation", "secure", "update", "reactivate",
-    "office365", "outlook", "onedrive", "wp-admin", "identity",
-    "vodafone", "fawry", "cib", "bank", "misr", "instapay", "win-prize",
-    "uaepass", "tamm", "emirates", "dewa", "adcb", "etisalat", "du-mobile",
+# HIGH-RISK: almost never appear in legitimate URLs — fire alone
+_PHISHING_KEYWORDS_HIGH = frozenset({
+    "win-prize", "cgi-bin", "webscr", "wp-admin", "reactivate",
+    "office365", "onedrive", "validation", "identity",
+    "vodafone", "fawry", "cib", "misr", "instapay",
+    "uaepass", "tamm", "dewa", "adcb", "etisalat", "du-mobile",
     "nafath", "absher", "tawakkalna", "alrajhi", "stc-pay", "saudi-post",
-    "aramex", "dhl", "tracking", "parcel", "delivery", "proxy", "poxy",
-    "proxie", "vpn", "tunnel", "socks", "anon", "bypass", "relay", "mirror",
-    "tor", "darkweb", "hide",
-    "paypal", "apple", "netflix", "amazon", "microsoft", "google", "meta",
-    "cgi-bin", "webscr", "cmd", "billing", "invoice", "refund", "wallet", "account"
+    "proxy", "poxy", "proxie", "vpn", "tunnel", "socks",
+    "anon", "bypass", "relay", "mirror", "tor", "darkweb", "hide",
+})
+
+# MEDIUM-RISK: common on legitimate sites — only fire when 2+ found together
+_PHISHING_KEYWORDS_MEDIUM = frozenset({
+    "login", "signin", "verify", "secure", "update",
+    "outlook", "paypal", "apple", "netflix", "amazon",
+    "microsoft", "google", "meta", "emirates", "aramex", "dhl",
+    "tracking", "parcel", "delivery",
+    "billing", "invoice", "refund", "wallet", "account", "bank", "cmd",
 })
 
 _BRAND_KEYWORDS = frozenset({
@@ -334,7 +341,15 @@ def analyse_url(url: str, blocklisted: bool = False, allowlisted: bool = False,
 
     # 5. Phishing Keywords (Path Only)
     path_and_query = (parsed.path + "?" + parsed.query).lower()
-    found_kws      = [kw for kw in _PHISHING_KEYWORDS if kw in path_and_query]
+
+    found_high   = [kw for kw in _PHISHING_KEYWORDS_HIGH   if kw in path_and_query]
+    found_medium = [kw for kw in _PHISHING_KEYWORDS_MEDIUM if kw in path_and_query]
+
+    # Medium-risk words only count if:
+    #   - at least one high-risk word is also present, OR
+    #   - 2+ medium-risk words are found together
+    found_kws = found_high + (found_medium if (found_high or len(found_medium) >= 2) else [])
+
     checks.append({
         "name":      "path_keywords",
         "label":     "PATH KEYWORDS",
@@ -461,6 +476,15 @@ def analyse_url(url: str, blocklisted: bool = False, allowlisted: bool = False,
         if c["triggered"] and c["name"] in _CRITICAL_OVERRIDE_FLOORS:
             risk_score = max(risk_score, _CRITICAL_OVERRIDE_FLOORS[c["name"]])
 
+    # COMBINED THREAT FLOOR: brand_spoof + path_keywords firing together
+    # is two independent corroborating signals of phishing intent.
+    # A domain impersonating a real brand that ALSO contains phishing keywords
+    # in the path is definitively suspicious — escalate to DANGER (floor at 60).
+    _brand_fired = any(c["name"] == "brand_spoof"   and c["triggered"] for c in checks)
+    _path_fired  = any(c["name"] == "path_keywords" and c["triggered"] for c in checks)
+    if _brand_fired and _path_fired and not allowlisted and not blocklisted:
+        risk_score = max(risk_score, 60)
+
     if allowlisted:
         risk_score = 0
     elif blocklisted:
@@ -502,3 +526,4 @@ def analyse_url(url: str, blocklisted: bool = False, allowlisted: bool = False,
         ),
         "ai_analysis":        ai_text,
     }
+
