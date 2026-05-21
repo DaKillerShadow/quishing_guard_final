@@ -32,8 +32,9 @@ class AppConstants {
   static const String appVersion = '2.0.0';
 
   /// Default Flask API base URL.
+  /// No trailing slash, no /api/v1 suffix — api_service.dart appends paths.
   static const String defaultApiBaseUrl =
-      'https://quishing-guard-backend.onrender.com';
+      'https://quishing-guard-backend.onrender.com'; // ✅ no /api/v1
 
   // ── Timeouts ───────────────────────────────────────────────────────────────
 
