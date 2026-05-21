@@ -36,7 +36,7 @@ services:
       - key: RESOLVER_TIMEOUT
         value: "5"
       - key: CORS_ORIGINS
-        value: "https://mohamed-abdelfattah-h.github.io" # Updated to your likely GH handle
+        value: "https://quishing-guard-final.vercel.app" # Updated to your likely GH handle
       - key: LOG_LEVEL
         value: INFO
       # AUDIT FIX [C-1]: GEMINI_API_KEY was entirely absent from render.yaml.
