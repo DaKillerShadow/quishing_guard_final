@@ -813,6 +813,15 @@ OfflineAnalysisResult analyseOffline(String rawUrl) {
     }
   }
 
+  // COMBINED THREAT FLOOR: mirrors scorer.py fix.
+  // brand_spoof + path_keywords firing together = two independent
+  // corroborating signals → escalate to DANGER (floor at 60).
+  final _brandFired = checks.any((c) => c.name == 'brand_spoof'   && c.triggered);
+  final _pathFired  = checks.any((c) => c.name == 'path_keywords' && c.triggered);
+  if (_brandFired && _pathFired && !isAllowlisted && !isBlocklisted) {
+    riskScore = math.max(riskScore, 60);
+  }
+
   // scorer.py lines 443–446: hard list overrides
   if (isAllowlisted) {
     riskScore = 0;
