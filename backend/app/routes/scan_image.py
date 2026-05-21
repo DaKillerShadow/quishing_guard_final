@@ -89,7 +89,7 @@ def scan_image():
 
     # ── 3a. Detection phase (OpenCV + WeChat fallback) ────────────────────────
     detector = cv2.QRCodeDetector()
-    ok, decoded_list, bboxes, _ = detector.detectAndDecodeMulti(thresh)
+    ok, decoded_list, bboxes, _ = detector.detectAndDecodeMulti(grey)
 
     used_wechat = False
     if not ok or not decoded_list:
