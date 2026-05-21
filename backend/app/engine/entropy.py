@@ -126,6 +126,31 @@ def dga_score(sld: str) -> EntropyResult:
     elif h_norm >= NORM_SAFE:
         is_suspicious = True
 
+    # FP-FIX [MISMATCH-2]: Compound keyword guard
+    # If is_dga was set but the label decomposes into 2+ known English words,
+    # it's a human-chosen name (e.g. "loginverify"), not a random DGA string.
+    if is_dga:
+        _COMMON_WORDS = {
+            "login", "verify", "secure", "update", "account", "billing",
+            "support", "signin", "bank", "mail", "web", "online", "portal",
+            "user", "admin", "help", "info", "pay", "shop", "app",
+        }
+
+        remaining = label   # work on a copy
+        matched   = 0
+
+        # Greedily strip known words from longest to shortest
+        # (longest-first prevents "log" matching before "login")
+        for word in sorted(_COMMON_WORDS, key=len, reverse=True):
+            if word in remaining:
+                remaining = remaining.replace(word, "", 1)
+                matched  += 1
+
+        # If 2+ words matched AND ≤2 chars are left over → human compound name
+        if matched >= 2 and len(remaining) <= 2:
+            is_dga        = False   # clear the DGA flag
+            is_suspicious = True    # keep it as suspicious, not fully clean
+
     # Assign confidence based on flags
     if is_dga:
         is_suspicious = True
