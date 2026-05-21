@@ -41,7 +41,7 @@ google-generativeai~=0.4.0
 
 # --- Image Processing (QR Scanning) ---
 
-opencv-python-headless~=4.9.0
+opencv-contrib-python-headless~=4.9.0
 
 numpy~=1.26.0
 
