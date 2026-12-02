@@ -2,7 +2,8 @@
 
 > **AI-augmented QR code security scanner.** A hybrid heuristic + LLM architecture that detects phishing, zero-day campaigns, and malicious redirect chains before you ever visit the link.
 
-[![CodeQL](https://github.com/your-org/quishing-guard/workflows/CodeQL/badge.svg)](https://github.com/your-org/quishing-guard/actions)
+[![CodeQL](https://github.com/DaKillerShadow/quishing_guard_final/actions/workflows/codeql.yml/badge.svg)](https://github.com/DaKillerShadow/quishing_guard_final/actions/workflows/codeql.yml)
+
 [![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python)](https://python.org)
 [![Flutter](https://img.shields.io/badge/Flutter-3.22+-blue?logo=flutter)](https://flutter.dev)
 [![Flask](https://img.shields.io/badge/Flask-3.0-black?logo=flask)](https://flask.palletsprojects.com)
