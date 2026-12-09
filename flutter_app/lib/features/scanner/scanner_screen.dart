@@ -114,6 +114,7 @@ class ScannerController extends StateNotifier<ScannerState> {
   static const _debounce = Duration(seconds: 3);
 
   void setTorch(bool isOn) => state = state.copyWith(torchOn: isOn);
+  void setStatus(String msg) => state = state.copyWith(statusMsg: msg);
 
   void onDetect(BarcodeCapture capture) {
     if (state.state == ScanState.analysing ||
@@ -380,6 +381,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _cam = MobileScannerController(
+      autoStart:      false,
       detectionSpeed: DetectionSpeed.normal,
       facing:         CameraFacing.back,
       formats:        [BarcodeFormat.qrCode],
@@ -414,10 +416,29 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     }
   }
 
-  void _startCamera() {
-    if (!_isCameraActive && mounted) {
-      _cam.start();
+  Future<void> _startCamera() async {
+    if (_isCameraActive || !mounted) return;
+    try {
+      await _cam.start();
+      if (!mounted) return;
       _isCameraActive = true;
+      ref.read(scannerStateProvider.notifier).setStatus('Point at a QR code');
+    } on MobileScannerException catch (e) {
+      _isCameraActive = false;
+      debugPrint('[Camera] start failed: ${e.errorCode}');
+      if (!mounted) return;
+      ref.read(scannerStateProvider.notifier).setStatus(
+        e.errorCode == MobileScannerErrorCode.permissionDenied
+            ? 'Camera permission denied — allow it and tap Retry'
+            : 'Camera failed to start — tap Retry',
+      );
+    } catch (e) {
+      _isCameraActive = false;
+      debugPrint('[Camera] start failed: $e');
+      if (!mounted) return;
+      ref.read(scannerStateProvider.notifier).setStatus(
+        'Camera failed to start — tap Retry',
+      );
     }
   }
 
@@ -556,11 +577,60 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
               child: MobileScanner(
                 controller: _cam,
                 onDetect:   ref.read(scannerStateProvider.notifier).onDetect,
+                errorBuilder: (context, error, child) {
+                  final denied = error.errorCode ==
+                      MobileScannerErrorCode.permissionDenied;
+                  return ColoredBox(
+                    color: Colors.black,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.no_photography_rounded,
+                                size: 44, color: Colors.white70),
+                            const SizedBox(height: 12),
+                            Text(
+                              denied
+                                  ? 'Camera permission denied'
+                                  : 'Camera could not start',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color:      Colors.white,
+                                fontSize:   15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              denied
+                                  ? 'Allow camera access for this site, then tap Retry.'
+                                  : 'Close other apps using the camera, then tap Retry.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color:    Colors.white54,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton(
+                              onPressed: _startCamera,
+                              child: const Text('Retry camera'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
           if (!isLoading && !hasError)
-            const Positioned.fill(child: ScanOverlay()),
+            const Positioned.fill(
+              child: IgnorePointer(child: ScanOverlay()),
+            ),
           if (!hasError)
             SafeArea(
               child: Column(
@@ -756,7 +826,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
             style: TextStyle(color: AppColors.arc)),
         content: Text(
           // LG-4: removed const — string now references AppConstants.appVersion
-          'Quishing Guard v\${AppConstants.appVersion}\n\n'
+          'Quishing Guard v${AppConstants.appVersion}\n\n'
           'Designed, developed, and engineered entirely by Mohamed Abdelfattah '
           'for the 2026 Graduation Project.\n\n'
           'Core Tech: Flutter, Python, Shannon Entropy Heuristics, '
@@ -1052,4 +1122,3 @@ class _WifiRow extends StatelessWidget {
     );
   }
 }
-
